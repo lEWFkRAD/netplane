@@ -7,13 +7,19 @@ import {
   Badge,
   Button,
   Codicon,
+  ConfirmDialog,
   EmptyState,
   ErrorState,
+  Input,
   PALETTE_AREA,
   ROUTES_AREA,
   SIDEBAR_NAV_AREA,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
   StatusDot,
-  cn,
   haptic,
   host,
   useMutation,
@@ -25,6 +31,255 @@ import { jsx, jsxs } from 'react/jsx-runtime'
 import { useState } from 'react'
 
 const ID = 'netplane'
+const STYLE_ID = 'netplane-plugin-style'
+
+const SCOPED_CSS = `
+.np-page {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+  padding: 20px 24px;
+  box-sizing: border-box;
+  background: var(--portal-page-background, var(--ui-editor-surface-background, transparent));
+  color: var(--ui-text-primary);
+}
+.np-page *, .np-page *::before, .np-page *::after {
+  box-sizing: border-box;
+}
+.np-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.np-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+.np-card {
+  background: var(--portal-surface-card, var(--ui-bg-card, transparent));
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary, var(--ui-stroke-secondary)));
+  border-radius: var(--portal-radius-card, 6px);
+  overflow: hidden;
+}
+.np-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+.np-status-label {
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+.np-section-head {
+  padding: 9px 14px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+  border-bottom: 1px solid var(--portal-stroke-divider, var(--portal-stroke-hairline, var(--ui-stroke-tertiary)));
+}
+.np-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--portal-stroke-divider, var(--portal-stroke-hairline, var(--ui-stroke-tertiary)));
+}
+.np-row:last-child {
+  border-bottom: 0;
+}
+.np-row:hover {
+  background: var(--portal-surface-row-hover, transparent);
+}
+.np-name {
+  width: 160px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+.np-ip {
+  width: 128px;
+  flex-shrink: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  color: var(--ui-text-tertiary);
+}
+.np-user {
+  width: 96px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ui-text-quaternary);
+}
+.np-key-user {
+  width: 176px;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--ui-text-tertiary);
+}
+.np-meta {
+  flex: 1;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ui-text-quaternary);
+}
+.np-muted {
+  font-size: 12px;
+  color: var(--ui-text-tertiary);
+}
+.np-hint {
+  font-size: 12px;
+  color: var(--ui-text-quaternary);
+}
+.np-setup {
+  padding: 12px 14px;
+}
+.np-setup > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+.np-setup-body {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.np-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+.np-select-trigger {
+  width: 100%;
+}
+.np-plan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--portal-stroke-divider, var(--portal-stroke-hairline, var(--ui-stroke-tertiary)));
+  font-size: 12px;
+  color: var(--ui-text-secondary);
+}
+.np-plan summary {
+  cursor: pointer;
+  color: var(--ui-text-primary);
+}
+.np-code {
+  margin-top: 8px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  padding: 10px 12px;
+  border-radius: var(--portal-radius-control, 4px);
+  border: 1px solid var(--portal-stroke-hairline, var(--ui-stroke-tertiary));
+  background: var(--portal-surface-field, var(--ui-bg-secondary, transparent));
+  color: var(--ui-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+}
+.np-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.np-installed {
+  font-size: 13px;
+  color: var(--portal-status-online, var(--ui-success, var(--ui-text-primary)));
+}
+`
+
+const LOCALES = {
+  en: {
+    pageTitle: 'NetPlane — self-hosted tailnet',
+    newKey: 'New join key',
+    nodes: 'Nodes',
+    preauth: 'Preauth keys',
+    noNodes: 'No nodes registered yet',
+    noKeys: 'No preauth keys',
+    joinHint: 'Join a device: tailscale up --login-server=<your control URL> --auth-key=<key>',
+    expireAction: 'expire',
+    expireNodeDescription: 'It will need to authenticate again.',
+    expireConfirm: 'Expire node',
+    expiring: 'Expiring…',
+    setupHeading: 'Install and configure Headscale',
+    setupIntro:
+      'Fresh installation on the Linux host running Hermes: Debian 12+ or Ubuntu 22.04+, systemd, amd64 or arm64. Requires root or passwordless privilege elevation. Existing installations are preserved and must be configured separately.',
+    serverUrlLabel: 'Public control-plane URL',
+    httpsSetupLabel: 'HTTPS setup',
+    tlsLetsEncrypt: "Automatic certificate with Let's Encrypt",
+    tlsReverseProxy: 'I already have an HTTPS reverse proxy',
+    acmeEmailLabel: "Let's Encrypt contact email",
+    magicDnsLabel: 'MagicDNS domain',
+    headscaleUserLabel: 'First Headscale user',
+    previewSetup: 'Preview setup',
+    preparingPlan: 'Preparing plan…',
+    planSummary:
+      'The installer downloads the verified Headscale package, writes its configuration, starts its service, creates the first user and saves the API key in your active Hermes profile.',
+    planLetsEncryptHint:
+      "Point this domain's DNS at the host and allow inbound TCP 80/443 and UDP 3478. Let's Encrypt receives the domain and contact email.",
+    planReverseProxyHint:
+      'Your existing proxy must forward HTTPS and WebSocket/Upgrade traffic to 127.0.0.1:8080. Allow inbound UDP 3478 for the embedded relay.',
+    reviewConfig: 'Review generated configuration',
+    installAndConfigure: 'Install and configure',
+    installing: 'Installing…',
+    installConfirmTitle: 'Install Headscale?',
+    installConfirmDescription: (url) =>
+      `Install Headscale for ${url} on the host running Hermes? This uses root privileges, creates its system service and saves a new API key in your active profile.`,
+    installSuccessNotice: 'Headscale installed and configured. Its API key is saved in your active Hermes profile.',
+    installedNotice:
+      'Headscale is installed and configured. Verify that the public HTTPS URL is reachable from a device before joining it.'
+  }
+}
+
+const REDESIGN_LOCALES = {
+  en: {
+    planSummary:
+      'The installer downloads the verified Headscale package, writes its configuration, starts its service, creates the first user and saves the API key in your active Hermes agent.',
+    installConfirmDescription: (url) =>
+      `Install Headscale for ${url} on the host running Hermes? This uses root privileges, creates its system service and saves a new API key in your active agent.`,
+    installSuccessNotice: 'Headscale installed and configured. Its API key is saved in your active Hermes agent.'
+  }
+}
+
+function ensureStyle() {
+  if (typeof document === 'undefined') return
+  let styleEl = document.getElementById(STYLE_ID)
+  if (!styleEl) {
+    styleEl = document.createElement('style')
+    styleEl.id = STYLE_ID
+    styleEl.dataset.hermesPlugin = ID
+    document.head.appendChild(styleEl)
+  }
+  if (styleEl.textContent !== SCOPED_CSS) {
+    styleEl.textContent = SCOPED_CSS
+  }
+}
 
 function fmtAgo(iso) {
   if (!iso) return '—'
@@ -50,18 +305,21 @@ function StatusCard({ status }) {
   const svc = status?.checks?.headscale_service
   const svcUp = svc === 'active'
   return jsxs('div', {
-    className: 'flex flex-wrap items-center gap-3 rounded-md border border-(--ui-stroke-secondary) px-3 py-2 text-sm',
+    className: 'np-card np-status',
     children: [
       jsx(StatusDot, { status: svcUp ? 'ok' : 'error' }),
-      jsxs('span', { className: 'font-medium', children: ['Headscale ', svcUp ? 'running' : svc] }),
-      jsx('span', { className: 'text-(--ui-text-tertiary)', children: `nodes: ${status?.nodes_online ?? '?'} online / ${status?.nodes_total ?? '?'} total` }),
-      jsx('span', { className: 'text-(--ui-text-quaternary) text-xs', children: status?.control_url || '' })
+      jsxs('span', { className: 'np-status-label', children: ['Headscale ', svcUp ? 'running' : svc] }),
+      jsx('span', { className: 'np-muted', children: `nodes: ${status?.nodes_online ?? '?'} online / ${status?.nodes_total ?? '?'} total` }),
+      jsx('span', { className: 'np-hint', children: status?.control_url || '' })
     ]
   })
 }
 
 function NodeRow({ n }) {
+  const t = usePluginI18n(ID)
   const qc = useQueryClient()
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  const name = n.given_name || n.hostname
   const expire = useMutation({
     mutationFn: () => ctxRest(`/nodes/${n.id}/expire`, { method: 'POST' }),
     onSuccess: () => {
@@ -71,25 +329,29 @@ function NodeRow({ n }) {
     onError: (e) => host.notify({ kind: 'error', message: `expire failed: ${e?.message || e}` })
   })
   return jsxs('div', {
-    className: 'flex items-center gap-2 border-b border-(--ui-stroke-secondary) px-3 py-1.5 text-sm last:border-b-0',
+    className: 'np-row',
     children: [
       jsx(StatusDot, { status: n.online ? 'ok' : 'offline' }),
-      jsx('span', { className: 'w-40 truncate font-medium', children: n.given_name || n.hostname }),
-      jsx('span', { className: 'w-32 text-(--ui-text-tertiary) font-mono text-xs', children: n.ips[0] || '' }),
-      jsx('span', { className: 'w-24 text-(--ui-text-quaternary) text-xs', children: n.user }),
-      jsx('span', { className: 'flex-1 text-(--ui-text-quaternary) text-xs', children: fmtAgo(n.last_seen) }),
+      jsx('span', { className: 'np-name', children: name }),
+      jsx('span', { className: 'np-ip', children: n.ips[0] || '' }),
+      jsx('span', { className: 'np-user', children: n.user }),
+      jsx('span', { className: 'np-meta', children: fmtAgo(n.last_seen) }),
       jsx(Button, {
         variant: 'ghost',
         size: 'sm',
-        className: 'text-(--ui-text-quaternary)',
         disabled: expire.isPending,
-        onClick: () => {
-          const name = n.given_name || n.hostname
-          if (window.confirm(`Expire node ${name}? It will need to authenticate again.`)) {
-            expire.mutate()
-          }
-        },
-        children: 'expire'
+        onClick: () => setConfirmOpen(true),
+        children: t('expireAction')
+      }),
+      jsx(ConfirmDialog, {
+        open: confirmOpen,
+        onClose: () => setConfirmOpen(false),
+        onConfirm: () => expire.mutateAsync(),
+        title: `Expire node ${name}?`,
+        description: t('expireNodeDescription'),
+        confirmLabel: t('expireConfirm'),
+        busyLabel: t('expiring'),
+        destructive: true
       })
     ]
   })
@@ -97,12 +359,12 @@ function NodeRow({ n }) {
 
 function PreauthRow({ k }) {
   return jsxs('div', {
-    className: 'flex items-center gap-2 border-b border-(--ui-stroke-secondary) px-3 py-1.5 text-sm last:border-b-0',
+    className: 'np-row',
     children: [
-      jsx('span', { className: 'w-44 truncate text-xs text-(--ui-text-tertiary)', children: k.user || `key #${k.id}` }),
+      jsx('span', { className: 'np-key-user', children: k.user || `key #${k.id}` }),
       jsx(Badge, { tone: k.used ? 'neutral' : 'success', children: k.used ? 'used' : 'fresh' }),
       k.reusable ? jsx(Badge, { tone: 'neutral', children: 'reusable' }) : null,
-      jsx('span', { className: 'flex-1 text-(--ui-text-quaternary) text-xs', children: `expires ${fmtExpiry(k.expiration)} · created ${fmtAgo(k.created)}` })
+      jsx('span', { className: 'np-meta', children: `expires ${fmtExpiry(k.expiration)} · created ${fmtAgo(k.created)}` })
     ]
   })
 }
@@ -113,10 +375,12 @@ function ctxRest(path, opts) {
 }
 
 function SetupPanel() {
+  const t = usePluginI18n(ID)
   const qc = useQueryClient()
   const [options, setOptions] = useState({ server_url: '', tls_mode: 'letsencrypt', acme_email: '', base_domain: 'tailnet.internal', headscale_user: 'hermes' })
   const [plan, setPlan] = useState(null)
   const [installed, setInstalled] = useState(false)
+  const [confirmInstallOpen, setConfirmInstallOpen] = useState(false)
   const preview = useMutation({
     mutationFn: (values) => ctxRest('/setup/plan', { method: 'POST', body: values }),
     onSuccess: (result) => setPlan(result),
@@ -128,59 +392,102 @@ function SetupPanel() {
       setInstalled(true)
       setPlan(null)
       qc.invalidateQueries({ queryKey: ['netplane'] })
-      host.notify({ kind: 'success', message: 'Headscale installed and configured. Its API key is saved in Hermes.' })
+      host.notify({ kind: 'success', message: t('installSuccessNotice') })
     }
   })
   const busy = preview.isPending || install.isPending
   const change = (name, value) => {
     setOptions({ ...options, [name]: value })
     setPlan(null)
+    setConfirmInstallOpen(false)
     preview.reset()
     install.reset()
   }
   const field = (label, name, type = 'text', placeholder = '') => jsxs('label', {
-    className: 'flex flex-col gap-1 text-xs',
+    className: 'np-field',
     children: [
       label,
-      jsx('input', { type, value: options[name], placeholder, disabled: busy || installed,
-        onChange: (event) => change(name, event.target.value),
-        className: 'rounded border border-(--ui-stroke-secondary) bg-transparent px-2 py-1.5 text-sm' })
+      jsx(Input, {
+        type,
+        value: options[name],
+        placeholder,
+        disabled: busy || installed,
+        onChange: (event) => change(name, event.target.value)
+      })
     ]
   })
   const error = install.error || preview.error
   return jsxs('details', {
-    className: 'rounded-md border border-(--ui-stroke-secondary) p-3',
+    className: 'np-card np-setup',
     children: [
-      jsx('summary', { className: 'cursor-pointer text-sm font-medium', children: 'Install and configure Headscale' }),
-      jsxs('div', { className: 'mt-3 flex flex-col gap-3', children: [
-        jsx('p', { className: 'text-xs text-(--ui-text-tertiary)', children: 'Fresh installation on the Linux host running Hermes: Debian 12+ or Ubuntu 22.04+, systemd, amd64 or arm64. Requires root or noninteractive sudo. Existing installations are preserved and must be configured separately.' }),
-        field('Public control-plane URL', 'server_url', 'url', 'https://headscale.example.com'),
-        jsxs('label', { className: 'flex flex-col gap-1 text-xs', children: [
-          'HTTPS setup',
-          jsxs('select', { value: options.tls_mode, disabled: busy || installed, onChange: (event) => change('tls_mode', event.target.value), className: 'rounded border border-(--ui-stroke-secondary) bg-transparent px-2 py-1.5 text-sm', children: [
-            jsx('option', { value: 'letsencrypt', children: "Automatic certificate with Let's Encrypt" }),
-            jsx('option', { value: 'reverse_proxy', children: 'I already have an HTTPS reverse proxy' })
-          ] })
+      jsx('summary', { children: t('setupHeading') }),
+      jsxs('div', { className: 'np-setup-body', children: [
+        jsx('p', { className: 'np-muted', children: t('setupIntro') }),
+        field(t('serverUrlLabel'), 'server_url', 'url', 'https://headscale.example.com'),
+        jsxs('div', { className: 'np-field', children: [
+          jsx('span', { children: t('httpsSetupLabel') }),
+          jsxs(Select, {
+            value: options.tls_mode,
+            disabled: busy || installed,
+            onValueChange: (value) => change('tls_mode', value),
+            children: [
+              jsx(SelectTrigger, {
+                className: 'np-select-trigger',
+                'aria-label': t('httpsSetupLabel'),
+                children: jsx(SelectValue, {})
+              }),
+              jsxs(SelectContent, {
+                children: [
+                  jsx(SelectItem, { value: 'letsencrypt', children: t('tlsLetsEncrypt') }),
+                  jsx(SelectItem, { value: 'reverse_proxy', children: t('tlsReverseProxy') })
+                ]
+              })
+            ]
+          })
         ] }),
-        options.tls_mode === 'letsencrypt' ? field("Let's Encrypt contact email", 'acme_email', 'email') : null,
-        field('MagicDNS domain', 'base_domain'),
-        field('First Headscale user', 'headscale_user'),
-        jsx(Button, { size: 'sm', disabled: busy || installed || !options.server_url, onClick: () => preview.mutate({ ...options }), children: preview.isPending ? 'Preparing plan…' : 'Preview setup' }),
+        options.tls_mode === 'letsencrypt' ? field(t('acmeEmailLabel'), 'acme_email', 'email') : null,
+        field(t('magicDnsLabel'), 'base_domain'),
+        field(t('headscaleUserLabel'), 'headscale_user'),
+        jsx('div', {
+          className: 'np-actions',
+          children: jsx(Button, {
+            size: 'sm',
+            disabled: busy || installed || !options.server_url,
+            onClick: () => preview.mutate({ ...options }),
+            children: preview.isPending ? t('preparingPlan') : t('previewSetup')
+          })
+        }),
         error ? jsx(ErrorState, { message: String(error?.message || error) }) : null,
-        plan ? jsxs('div', { className: 'flex flex-col gap-2 text-xs', children: [
-          jsx('p', { children: 'The installer downloads the verified Headscale package, writes its configuration, starts its service, creates the first user and saves the API key in your active Hermes profile.' }),
-          jsx('p', { children: options.tls_mode === 'letsencrypt' ? "Point this domain's DNS at the host and allow inbound TCP 80/443 and UDP 3478. Let's Encrypt receives the domain and contact email." : 'Your existing proxy must forward HTTPS and WebSocket/Upgrade traffic to 127.0.0.1:8080. Allow inbound UDP 3478 for the embedded relay.' }),
+        plan ? jsxs('div', { className: 'np-plan', children: [
+          jsx('p', { children: t('planSummary') }),
+          jsx('p', { children: options.tls_mode === 'letsencrypt' ? t('planLetsEncryptHint') : t('planReverseProxyHint') }),
           jsxs('details', { children: [
-            jsx('summary', { className: 'cursor-pointer', children: 'Review generated configuration' }),
-            jsx('pre', { className: 'mt-2 overflow-x-auto whitespace-pre-wrap rounded bg-(--ui-bg-secondary) p-2', children: typeof plan.config === 'string' ? plan.config : JSON.stringify(plan.config, null, 2) })
+            jsx('summary', { children: t('reviewConfig') }),
+            jsx('pre', { className: 'np-code', children: typeof plan.config === 'string' ? plan.config : JSON.stringify(plan.config, null, 2) })
           ] }),
-          jsx(Button, { size: 'sm', disabled: busy, onClick: () => {
-            if (window.confirm(`Install Headscale for ${plan.options.server_url} on the host running Hermes? This uses root privileges, creates its system service and saves a new API key in your active profile.`)) {
-              install.mutate(plan.options)
-            }
-          }, children: install.isPending ? 'Installing…' : 'Install and configure' })
+          jsx('div', {
+            className: 'np-actions',
+            children: jsx(Button, {
+              size: 'sm',
+              disabled: busy,
+              onClick: () => setConfirmInstallOpen(true),
+              children: install.isPending ? t('installing') : t('installAndConfigure')
+            })
+          }),
+          jsx(ConfirmDialog, {
+            open: confirmInstallOpen,
+            onClose: () => setConfirmInstallOpen(false),
+            onConfirm: async () => {
+              await install.mutateAsync(plan.options)
+            },
+            title: t('installConfirmTitle'),
+            description: t('installConfirmDescription', plan.options.server_url),
+            confirmLabel: t('installAndConfigure'),
+            busyLabel: t('installing'),
+            dismissOnConfirm: true
+          })
         ] }) : null,
-        installed ? jsx('p', { className: 'text-sm', children: 'Headscale is installed and configured. Verify that the public HTTPS URL is reachable from a device before joining it.' }) : null
+        installed ? jsx('p', { className: 'np-installed', children: t('installedNotice') }) : null
       ] })
     ]
   })
@@ -203,10 +510,10 @@ function NetPlanePage() {
   })
 
   return jsxs('div', {
-    className: 'flex h-full flex-col gap-3 overflow-y-auto p-4',
+    className: 'np-page h-full',
     children: [
-      jsxs('div', { className: 'flex items-center justify-between', children: [
-        jsxs('div', { className: 'flex items-center gap-2 text-sm font-medium', children: [
+      jsxs('div', { className: 'np-header', children: [
+        jsxs('div', { className: 'np-title', children: [
           jsx(Codicon, { name: 'globe' }),
           t('pageTitle')
         ] }),
@@ -216,15 +523,15 @@ function NetPlanePage() {
         ? jsx(ErrorState, { message: String(status.error?.message || status.error) })
         : status.data ? jsx(StatusCard, { status: status.data }) : null,
       jsx(SetupPanel, {}),
-      jsxs('div', { className: 'rounded-md border border-(--ui-stroke-secondary)', children: [
-        jsx('div', { className: 'px-3 py-1.5 text-xs font-medium text-(--ui-text-secondary) uppercase tracking-wide', children: t('nodes') }),
+      jsxs('div', { className: 'np-card', children: [
+        jsx('div', { className: 'np-section-head', children: t('nodes') }),
         ...(nodes.data?.nodes?.length ? nodes.data.nodes.map((n) => jsx(NodeRow, { node: n, n }, n.id)) : [jsx(EmptyState, { key: 'e', message: t('noNodes') })])
       ] }),
-      jsxs('div', { className: 'rounded-md border border-(--ui-stroke-secondary)', children: [
-        jsx('div', { className: 'px-3 py-1.5 text-xs font-medium text-(--ui-text-secondary) uppercase tracking-wide', children: t('preauth') }),
+      jsxs('div', { className: 'np-card', children: [
+        jsx('div', { className: 'np-section-head', children: t('preauth') }),
         ...(preauth.data?.keys?.length ? preauth.data.keys.map((k) => jsx(PreauthRow, { k }, k.id)) : [jsx(EmptyState, { key: 'e', message: t('noKeys') })])
       ] }),
-      jsx('div', { className: 'text-xs text-(--ui-text-quaternary)', children: t('joinHint') })
+      jsx('div', { className: 'np-hint', children: t('joinHint') })
     ]
   })
 }
@@ -235,17 +542,14 @@ export default {
   defaultEnabled: false,
   register(ctx) {
     ctxRef = ctx
-    ctx.i18n.register({
-      en: {
-        pageTitle: 'NetPlane — self-hosted tailnet',
-        newKey: 'New join key',
-        nodes: 'Nodes',
-        preauth: 'Preauth keys',
-        noNodes: 'No nodes registered yet',
-        noKeys: 'No preauth keys',
-        joinHint: 'Join a device: tailscale up --login-server=<your control URL> --auth-key=<key>'
+    ensureStyle()
+    ctx.onDispose?.(() => {
+      if (typeof document !== 'undefined') {
+        document.getElementById(STYLE_ID)?.remove()
       }
+      ctxRef = null
     })
+    ctx.i18n.register(LOCALES, { redesign: REDESIGN_LOCALES })
     ctx.registerMany([
       {
         id: 'page',

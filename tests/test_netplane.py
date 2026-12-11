@@ -526,6 +526,25 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("Expire node ${name}?", desktop)
         self.assertIn("expire failed:", desktop)
 
+    def test_desktop_uses_hermes_1_0_portal_sdk_and_scoped_styles(self):
+        desktop = (REPO_ROOT / "desktop" / "plugin.js").read_text(encoding="utf-8")
+        self.assertNotIn("window.confirm(", desktop)
+        self.assertNotIn("jsx('input'", desktop)
+        self.assertNotIn("jsxs('select'", desktop)
+        self.assertNotIn("noninteractive sudo", desktop)
+        self.assertRegex(desktop, r"\bConfirmDialog\b")
+        self.assertRegex(desktop, r"\bInput\b")
+        self.assertRegex(desktop, r"\bSelectTrigger\b")
+        self.assertRegex(desktop, r"\bSelectItem\b")
+        self.assertIn("ctx.i18n.register(LOCALES, { redesign: REDESIGN_LOCALES })", desktop)
+        self.assertIn("active Hermes agent", desktop)
+        self.assertIn("--portal-surface-card", desktop)
+        self.assertIn("--portal-stroke-hairline", desktop)
+        self.assertIn("--portal-radius-card", desktop)
+        self.assertIn("ctx.onDispose", desktop)
+        self.assertIn("height: 100%", desktop)
+        self.assertNotRegex(desktop, r"(?<![\w&-])#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})(?![\w-])")
+
 
 class HermesContractTests(unittest.TestCase):
     def test_real_hermes_hook_dispatcher_when_available(self):
